@@ -6,7 +6,6 @@ import OsaifuSync
 /// A chronological list of every expense, grouped into month sections with the
 /// newest month first. Tap a row to edit it; swipe to delete.
 struct ExpensesListView: View {
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
 
     @State private var expenseToEdit: Expense?
@@ -31,17 +30,10 @@ struct ExpensesListView: View {
                     List {
                         ForEach(months, id: \.month) { group in
                             Section(group.month.formatted(.dateTime.month(.wide).year())) {
-                                ForEach(group.expenses) { expense in
-                                    Button {
-                                        expenseToEdit = expense
-                                    } label: {
-                                        ExpenseRow(expense: expense)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                .onDelete { offsets in
-                                    delete(group.expenses, at: offsets)
-                                }
+                                MonthExpenses(
+                                    expenses: group.expenses,
+                                    expenseToEdit: $expenseToEdit
+                                )
                             }
                         }
                     }
@@ -58,9 +50,32 @@ struct ExpensesListView: View {
         }
     }
 
-    private func delete(_ groupExpenses: [Expense], at offsets: IndexSet) {
+}
+
+/// One month's expenses. A view of its own, so the loop over them is this
+/// body rather than part of the list's, and the row that is being edited is
+/// read here rather than in the loop over the months.
+private struct MonthExpenses: View {
+    let expenses: [Expense]
+    @Binding var expenseToEdit: Expense?
+
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        ForEach(expenses) { expense in
+            Button {
+                expenseToEdit = expense
+            } label: {
+                ExpenseRow(expense: expense)
+            }
+            .buttonStyle(.plain)
+        }
+        .onDelete(perform: delete)
+    }
+
+    private func delete(at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(groupExpenses[index])
+            modelContext.delete(expenses[index])
         }
         try? modelContext.save()
         WidgetRefresh.afterChange()

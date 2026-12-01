@@ -57,10 +57,27 @@ struct RootView: View {
         #endif
     }
 
-    /// The one place the settings are worked out. Every screen below reads
-    /// them from the environment.
-    private var settings: AppSettings {
-        AppSettings.from(preferences: preferences, rates: rates)
+    /// Holds the settings as they stand, and is the one place they are
+    /// written.
+    ///
+    /// Every screen below reads the value from the environment, and the
+    /// rates in it are a dictionary. A value built while this body runs is a
+    /// new dictionary every time, so it never compares equal to the last one
+    /// by its storage: each screen that reads the settings would compare it
+    /// key by key and draw again, for a scene phase or a sync badge that has
+    /// nothing to do with it. Held here, the same dictionary goes down until
+    /// the rows themselves change.
+    @State private var writer = SettingsWriter()
+
+    /// A stamp of the settings rows, which moves whenever they do.
+    ///
+    /// This is what the body compares on every evaluation, rather than the
+    /// settings themselves: building those allocates a dictionary of rates,
+    /// and comparing two of them walks it key by key, for a scene phase or a
+    /// sync badge that has nothing to do with the settings. Reading it here
+    /// also keeps the two queries as this view's dependencies.
+    private var settingsStamp: AppSettings.Stamp {
+        AppSettings.stamp(preferences: preferences, rates: rates)
     }
 
     var body: some View {
@@ -92,9 +109,21 @@ struct RootView: View {
         .tint(.appAccent)
         // System follows the device; Light/Dark force a scheme app-wide.
         .preferredColorScheme(appearance.colorScheme)
-        .environment(\.settings, settings)
+        .environment(\.settings, writer.settings)
+        .environment(writer)
         .environment(sync)
         .refreshesWidgetsOnRemoteChange()
+        // The stamp is read on every evaluation, but it only moves when the
+        // rows do — and only then are the settings built and handed over, so
+        // the screens below are left alone. The context goes with them: the
+        // settings screen writes through the writer, and this is where the
+        // writer learns where to write.
+        .onChange(of: settingsStamp, initial: true) { _, _ in
+            writer.adopt(
+                AppSettings.from(preferences: preferences, rates: rates),
+                context: modelContext
+            )
+        }
         .task {
             // Makes the one settings row, and drops any duplicate that iCloud
             // delivered from another device.

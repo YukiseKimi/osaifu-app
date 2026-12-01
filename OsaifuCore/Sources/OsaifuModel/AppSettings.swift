@@ -63,6 +63,51 @@ public extension AppSettings {
         )
     }
 
+    /// A cheap stand-in for the question "would `from` answer differently
+    /// now?".
+    ///
+    /// A view that has to notice a change must compare something on every
+    /// evaluation. Comparing the settings themselves means building them
+    /// first — which filters the rates and allocates a dictionary — and then
+    /// walking that dictionary key by key. Comparing this is four fixed-size
+    /// fields and no allocation at all, and the rows already keep every one
+    /// of them: each model moves its own `updatedAt` on every change, and a
+    /// row that arrives or leaves moves a count.
+    ///
+    /// Making the stamp still reads the rows, so that part is O(n), and the
+    /// ideal would be one number the store bumps on every write. SwiftData
+    /// offers none: a `@Query` hands over an array whose identity does not
+    /// move when a row is edited in place, so there is nothing to read but
+    /// the rows. Owning them instead — a store that holds them and bumps a
+    /// version — would mean taking `@Query` out of every screen, which buys
+    /// less than it costs while n is one settings row and a rate per foreign
+    /// currency the user has spent in.
+    ///
+    /// It is deliberately coarse in the safe direction. A rate for some other
+    /// home currency moves the stamp although the answer would not change,
+    /// which costs one rebuild and nothing else. The opposite — an answer
+    /// that changed while the stamp sat still — would strand the whole app on
+    /// stale settings, so this lives next to `from`, and `AppSettingsTests`
+    /// holds it to every input `from` reads.
+    struct Stamp: Equatable, Sendable {
+        let preferenceCount: Int
+        let newestPreference: Date?
+        let rateCount: Int
+        let newestRate: Date?
+    }
+
+    /// The stamp of the rows as they stand.
+    static func stamp(preferences: [Preferences], rates: [ExchangeRate] = []) -> Stamp {
+        // `lazy` so finding the newest walks the rows without building an
+        // array of dates to throw away.
+        Stamp(
+            preferenceCount: preferences.count,
+            newestPreference: preferences.lazy.map(\.updatedAt).max(),
+            rateCount: rates.count,
+            newestRate: rates.lazy.map(\.updatedAt).max()
+        )
+    }
+
     /// The rates for one home currency that the user actually filled in.
     static func ratesByCurrency(
         _ rates: [ExchangeRate],

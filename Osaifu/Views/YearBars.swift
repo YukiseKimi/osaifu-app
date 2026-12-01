@@ -15,25 +15,35 @@ struct YearBars: View {
                     .foregroundStyle(.secondary)
                     .frame(height: 140)
             } else {
-                Chart(years) { year in
-                    BarMark(
-                        x: .value("Year", year.name),
-                        y: .value("Spent", year.total.plotValue),
-                        width: .fixed(54)
-                    )
-                    .cornerRadius(4)
-                    .foregroundStyle(Color.appAccent.opacity(0.85))
-                    .annotation(position: .top) {
-                        Text(year.total.formatted())
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .chartYAxis(.hidden)
-                .frame(height: 150)
-                .accessibilityLabel("Spending for each year")
+                YearBarsChart(years: years)
             }
         }
+    }
+}
+
+/// The bars alone, so neither the card around them nor the empty-state
+/// branch beside them sends the chart's content round again.
+private struct YearBarsChart: View {
+    let years: [SpendBucket]
+
+    var body: some View {
+        Chart(years) { year in
+            BarMark(
+                x: .value("Year", year.name),
+                y: .value("Spent", year.total.plotValue),
+                width: .fixed(54)
+            )
+            .cornerRadius(4)
+            .foregroundStyle(Color.appAccent.opacity(0.85))
+            .annotation(position: .top) {
+                Text(year.total.formatted())
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .chartYAxis(.hidden)
+        .frame(height: 150)
+        .accessibilityLabel("Spending for each year")
     }
 }
 

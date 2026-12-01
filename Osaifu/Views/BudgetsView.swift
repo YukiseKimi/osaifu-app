@@ -51,11 +51,15 @@ struct BudgetsView: View {
         NavigationStack {
             Group {
                 if let progress {
-                    content(progress)
+                    BudgetList(progress: progress, totals: categoryTotals)
                 } else if let staleLimit = limitNeedingRate {
-                    limitInAnotherCurrency(staleLimit)
+                    LimitInAnotherCurrency(
+                        limit: staleLimit,
+                        homeCurrencyCode: settings.homeCurrencyCode,
+                        isEditingLimit: $isEditingLimit
+                    )
                 } else {
-                    noLimit
+                    NoLimitState(isEditingLimit: $isEditingLimit)
                 }
             }
             .moodBackground()
@@ -79,15 +83,24 @@ struct BudgetsView: View {
         budgets.max { $0.updatedAt < $1.updatedAt }
     }
 
-    private func content(_ progress: BudgetProgress) -> some View {
+}
+
+/// The month against its limit, with the categories that took it.
+private struct BudgetList: View {
+    let progress: BudgetProgress
+    let totals: [CategoryTotal]
+
+    var body: some View {
         List {
             Section {
                 BudgetSummary(progress: progress)
                     .listRowBackground(Color.clear)
             }
-            if !categoryTotals.isEmpty {
+            if !totals.isEmpty {
                 Section("Where it went") {
-                    ForEach(categoryTotals) { item in
+                    // Each row is given what the month spent, which this
+                    // body reads anyway for the summary above.
+                    ForEach(totals) { item in
                         CategoryShareRow(item: item, spent: progress.spent)
                     }
                 }
@@ -105,21 +118,32 @@ struct BudgetsView: View {
             }
         }
     }
+}
 
-    /// The limit and the home currency no longer match, so there is no honest
-    /// figure to draw until the user gives a rate or sets a new limit.
-    private func limitInAnotherCurrency(_ limit: Money) -> some View {
+/// The limit and the home currency no longer match, so there is no honest
+/// figure to draw until the user gives a rate or sets a new limit.
+private struct LimitInAnotherCurrency: View {
+    let limit: Money
+    let homeCurrencyCode: String
+    @Binding var isEditingLimit: Bool
+
+    var body: some View {
         ContentUnavailableView {
             Label("Limit in Another Currency", systemImage: "exclamationmark.triangle")
         } description: {
-            Text("Your limit is \(limit.formatted()), and your home currency is now \(settings.homeCurrencyCode). Give a rate for \(limit.currencyCode) in Settings, or set a new limit.")
+            Text("Your limit is \(limit.formatted()), and your home currency is now \(homeCurrencyCode). Give a rate for \(limit.currencyCode) in Settings, or set a new limit.")
         } actions: {
             Button("Set a New Limit") { isEditingLimit = true }
                 .buttonStyle(.borderedProminent)
         }
     }
+}
 
-    private var noLimit: some View {
+/// No limit has been set, so there is nothing to draw against.
+private struct NoLimitState: View {
+    @Binding var isEditingLimit: Bool
+
+    var body: some View {
         ContentUnavailableView {
             Label("No Monthly Limit", systemImage: "target")
         } description: {

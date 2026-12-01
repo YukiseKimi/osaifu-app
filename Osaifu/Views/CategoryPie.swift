@@ -19,19 +19,26 @@ struct CategoryPie: View {
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 20) {
-                        pie
-                        list
+                        CategoryPieChart(slices: slices)
+                        CategorySliceList(slices: slices)
                     }
                     VStack(alignment: .leading, spacing: 14) {
-                        pie
-                        list
+                        CategoryPieChart(slices: slices)
+                        CategorySliceList(slices: slices)
                     }
                 }
             }
         }
     }
+}
 
-    private var pie: some View {
+/// The pie itself. Its body holds the chart and nothing else, so the stack
+/// it sits in, and whichever of the two `ViewThatFits` picks, do not send
+/// its marks and scales round again.
+private struct CategoryPieChart: View {
+    let slices: [SpendBucket]
+
+    var body: some View {
         Chart(slices) { slice in
             SectorMark(
                 angle: .value("Spent", slice.total.plotValue),
@@ -39,19 +46,24 @@ struct CategoryPie: View {
                 angularInset: 1.5
             )
             .cornerRadius(3)
-            .foregroundStyle(color(of: slice))
+            .foregroundStyle(slice.sliceColor)
         }
         .chartLegend(.hidden)
         .frame(width: 170, height: 170)
         .accessibilityLabel("Spending by category")
     }
+}
 
-    private var list: some View {
+/// The names and amounts beside the pie, which stand in for its legend.
+private struct CategorySliceList: View {
+    let slices: [SpendBucket]
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(slices) { slice in
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(color(of: slice))
+                        .fill(slice.sliceColor)
                         .frame(width: 9, height: 9)
                     Text(slice.name.localizedInApp)
                         .font(.callout)
@@ -65,10 +77,12 @@ struct CategoryPie: View {
             }
         }
     }
+}
 
+private extension SpendBucket {
     /// The rolled-up slice has no category, so it takes the quiet colour.
-    private func color(of slice: SpendBucket) -> Color {
-        slice.category?.color ?? .secondary
+    var sliceColor: Color {
+        category?.color ?? .secondary
     }
 }
 
