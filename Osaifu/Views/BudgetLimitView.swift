@@ -51,7 +51,8 @@ struct BudgetLimitView: View {
                     Button("Save", action: save).disabled(!isValid)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    // The role draws the label and the symbol.
+                    Button(role: .cancel) { dismiss() }
                 }
             }
             .onAppear(perform: loadOnce)
