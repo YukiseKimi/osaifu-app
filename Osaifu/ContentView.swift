@@ -131,19 +131,27 @@ struct RootView: View {
                 in: modelContext,
                 fallbackCurrencyCode: Preferences.legacyCurrencyCode()
             )
-            await sync.refresh(context: modelContext)
             // Asked once, and never in front of a journey — except the one
             // journey that is about them, which asks for them by name.
             isWelcoming = HermeticLaunch.isSealed()
                 ? HermeticLaunch.showsWelcome()
                 : !hasWelcomed
         }
+        // Asks iCloud on the way in, and again on every return to the front.
+        // Keyed on the phase rather than started from an onChange, so SwiftUI
+        // owns the lifetime: it cancels a read still in flight when the phase
+        // moves again or the view goes away, rather than leaving an older
+        // answer to land after a newer one.
+        .task(id: scenePhase) {
+            // Anything but the background, rather than the front only: the
+            // read this replaced ran as the view appeared whatever the phase
+            // was, and a Mac window can appear without being the focused one.
+            // Asking while on the way out is the only pointless case.
+            guard scenePhase != .background else { return }
+            await sync.refresh(context: modelContext)
+        }
         .sheet(isPresented: $isWelcoming, onDismiss: { hasWelcomed = true }) {
             WelcomeView()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            Task { await sync.refresh(context: modelContext) }
         }
     }
 }
