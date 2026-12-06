@@ -33,11 +33,17 @@ public enum FoldClearance {
     /// nothing beyond the fold to work with, so each falls out as room that is
     /// zero or less. Guarding them separately would read as four more
     /// decisions when there is only one.
-    public static func trailingWidth(containerWidth: CGFloat, division: CGRect?) -> CGFloat? {
+    public static func trailingWidth(containerWidth: CGFloat, divisions: [CGRect]) -> CGFloat? {
+        // Every band at once, not the first of them: a device with two folds
+        // should leave the control clear of both, whatever order they arrive
+        // in. `.null` is the identity for union, so no regions at all stays
+        // null and falls out at the guard below.
+        let division = divisions.reduce(CGRect.null) { $0.union($1) }
+
         // A band with no width is no band. This one needs saying, because such
         // a region sits in the middle of the row and would otherwise look like
         // a fold worth dodging. `isEmpty` covers `.null` as well.
-        guard let division, !division.isEmpty else { return nil }
+        guard !division.isEmpty else { return nil }
 
         // A band that ends before the row starts is a hinge elsewhere on
         // screen. Without this, the room beyond it would come out wider than

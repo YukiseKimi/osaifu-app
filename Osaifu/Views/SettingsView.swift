@@ -107,8 +107,12 @@ struct SettingsView: View {
                             Text("No expense is in another currency yet.")
                                 .foregroundStyle(.secondary)
                         } else {
-                            ForEach(foreignCurrencies, id: \.id) { currency in
-                                ExchangeRateRow(currencyCode: currency.code, homeCurrencyCode: currencyCode)
+                            // Keyed on the code itself, which is the
+                            // identity: a currency code is unique in this
+                            // list and stable across every redraw, so there
+                            // is nothing an id of its own would add.
+                            ForEach(foreignCurrencies, id: \.self) { code in
+                                ExchangeRateRow(currencyCode: code, homeCurrencyCode: currencyCode)
                             }
                         }
                     }
@@ -164,11 +168,14 @@ struct SettingsView: View {
     }
 
     /// The currencies the expenses are in, other than the home one.
-    private var foreignCurrencies: [Currency] {
+    ///
+    /// Codes, not `Currency` values. The row below takes a code, and building
+    /// a `Currency` here would look up a symbol nothing reads — a scan of the
+    /// common currencies, per code, on every evaluation of this screen.
+    private var foreignCurrencies: [String] {
         Set(expenses.map(\.currencyCode))
             .subtracting([currencyCode, ""])
             .sorted()
-            .map { Currency(code: $0, symbol: Currency.symbol(forCode: $0)) }
     }
 
     private func deleteAll() {

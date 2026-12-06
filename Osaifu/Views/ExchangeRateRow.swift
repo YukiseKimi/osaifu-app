@@ -41,6 +41,20 @@ struct ExchangeRateRow: View {
             }
             // Nil is no maximum, so on every other device this is the width it
             // always had.
+            //
+            // A width alone does not place anything: this leans on
+            // `LabeledContent` putting its content at the trailing edge, which
+            // is the side the room was measured on. That holds while the row
+            // is laid out side by side. At accessibility text sizes
+            // `LabeledContent` stacks the value under the label, and the
+            // capped frame then sits where the stack puts it rather than flush
+            // against the trailing edge — on a Duo it still misses the hinge,
+            // but by arithmetic rather than by design, and it is unchecked at
+            // those sizes.
+            //
+            // Right to left needs nothing: `reservedRegions` mirrors its
+            // frames unless asked not to, so the rectangle is leading-relative
+            // — and so is `.trailing`. The two agree in either direction.
             .frame(maxWidth: roomBesideTheFold, alignment: .trailing)
         }
         // Measured on the row, applied to the field inside it. Measuring the
@@ -69,16 +83,11 @@ struct ExchangeRateRow: View {
             // the thumb doing it. Apple gives the same reason for the
             // option. It turned out to cost nothing: a Duo reports the hinge
             // in the same place flat as in the book pose.
-            let fold = proxy
-                .reservedRegions(kind: .division, options: .includeInactive)
-                .map(\.frame)
-                // Union rather than the first of them: a device with two folds
-                // should have the field clear of both, not of whichever came
-                // back first. `.null` is the empty answer, and no fold at all.
-                .reduce(CGRect.null) { $0.union($1) }
             return FoldClearance.trailingWidth(
                 containerWidth: proxy.size.width,
-                division: fold
+                divisions: proxy
+                    .reservedRegions(kind: .division, options: .includeInactive)
+                    .map(\.frame)
             )
         } action: { room in
             roomBesideTheFold = room
