@@ -75,8 +75,17 @@ struct ExchangeRateRow: View {
         // answer changes, and the answer changes when the hardware's fold
         // does — not while anyone is typing.
         .onGeometryChange(for: CGFloat?.self) { proxy in
-            // The API arrived one release after the one we ship against, so
-            // a device on 27.0 keeps today's layout, fold or no fold.
+            // Two gates, doing two different jobs, which is why neither is
+            // redundant. The `#if` asks whether the SDK being compiled
+            // against declares `reservedRegions` at all: it arrived in the
+            // 27.1 SDK, where SwiftUI's module version is 8.1, and a build
+            // against an older SDK cannot so much as name it. CI is such a
+            // build — the runners' newest Xcode is a major version behind
+            // what this project targets, which the workflow warns about —
+            // and without this the job fails to compile where nothing else
+            // does. The `#available` then asks whether the device running
+            // the build has it, since we deploy to 27.0.
+            #if canImport(SwiftUI, _version: 8.1)
             guard #available(iOS 27.1, macOS 27.1, *) else { return nil }
             // Inactive as well as active, so the field keeps one width
             // while the device is being folded rather than resizing under
@@ -89,6 +98,12 @@ struct ExchangeRateRow: View {
                     .reservedRegions(kind: .division, options: .includeInactive)
                     .map(\.frame)
             )
+            #else
+            // Built against an SDK that has never heard of a fold. The field
+            // keeps the width it always had, which is what every device
+            // without a hinge gets anyway.
+            return nil
+            #endif
         } action: { room in
             roomBesideTheFold = room
         }
