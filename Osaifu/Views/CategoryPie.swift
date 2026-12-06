@@ -60,7 +60,7 @@ private struct CategorySliceList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            ForEach(slices) { slice in
+            ForEach(slices, id: \.id) { slice in
                 HStack(spacing: 8) {
                     Circle()
                         .fill(slice.sliceColor)

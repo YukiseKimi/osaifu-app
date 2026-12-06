@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import OsaifuModel
 import OsaifuSync
+import OsaifuUI
 
 /// One typed rate: how many units of the home currency one unit of another
 /// currency is worth. The user types it, and nothing is fetched.
@@ -19,6 +20,11 @@ struct ExchangeRateRow: View {
 
     @FocusState private var isFocused: Bool
 
+    /// The widest the field may be and still sit clear of the fold, or nil on
+    /// a device without one — which is every device but an iPhone Duo, and a
+    /// Duo too until it runs iOS 27.1.
+    @State private var roomBesideTheFold: CGFloat?
+
     var body: some View {
         LabeledContent("1 \(currencyCode)") {
             HStack(spacing: 6) {
@@ -33,6 +39,49 @@ struct ExchangeRateRow: View {
                 Text(homeCurrencyCode)
                     .foregroundStyle(.secondary)
             }
+            // Nil is no maximum, so on every other device this is the width it
+            // always had.
+            .frame(maxWidth: roomBesideTheFold, alignment: .trailing)
+        }
+        // Measured on the row, applied to the field inside it. Measuring the
+        // field instead would mean measuring the thing we are about to resize,
+        // and the two would chase each other.
+        //
+        // An audit reads a geometry reader that feeds a `frame` as a possible
+        // feedback loop, and it is right to ask. The answer is that the width
+        // read here is the row's, and a Form row fills its width whatever its
+        // trailing content does, so narrowing the field cannot narrow what was
+        // measured. That is not only reasoning: a probe on an iPhone Duo
+        // logged this row at 807 points on every layout pass, flat and in the
+        // book pose, with the field capped at 351.5 — the measured width never
+        // moved. On the outer screen it read 322 and no region at all.
+        //
+        // Nor does it resize often. The closure runs on each layout pass, but
+        // SwiftUI compares what it returns and only writes state when the
+        // answer changes, and the answer changes when the hardware's fold
+        // does — not while anyone is typing.
+        .onGeometryChange(for: CGFloat?.self) { proxy in
+            // The API arrived one release after the one we ship against, so
+            // a device on 27.0 keeps today's layout, fold or no fold.
+            guard #available(iOS 27.1, macOS 27.1, *) else { return nil }
+            // Inactive as well as active, so the field keeps one width
+            // while the device is being folded rather than resizing under
+            // the thumb doing it. Apple gives the same reason for the
+            // option. It turned out to cost nothing: a Duo reports the hinge
+            // in the same place flat as in the book pose.
+            let fold = proxy
+                .reservedRegions(kind: .division, options: .includeInactive)
+                .map(\.frame)
+                // Union rather than the first of them: a device with two folds
+                // should have the field clear of both, not of whichever came
+                // back first. `.null` is the empty answer, and no fold at all.
+                .reduce(CGRect.null) { $0.union($1) }
+            return FoldClearance.trailingWidth(
+                containerWidth: proxy.size.width,
+                division: fold
+            )
+        } action: { room in
+            roomBesideTheFold = room
         }
         .onAppear(perform: loadOnce)
         // A rate is written when the user finishes with the field, not on

@@ -104,8 +104,8 @@ struct CategoryIcon: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(
-                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                    .fill(category.gradient)
+                category.gradient,
+                in: .rect(cornerRadius: size * 0.3, style: .continuous)
             )
             .glow(category.color, radius: 5)
     }

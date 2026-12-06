@@ -128,7 +128,7 @@ private struct CategoryChips: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(options) { option in
+                ForEach(options, id: \.id) { option in
                     Button {
                         selection = option
                     } label: {
@@ -177,7 +177,7 @@ private struct Key: Identifiable, Hashable {
     }
 
     /// Rows of three, with the separator of the user's own locale.
-    static func rows(separator: String) -> [[Key]] {
+    static func rows(separator: String) -> [KeyRow] {
         let jobs: [[Job]] = [
             [.type("1"), .type("2"), .type("3")],
             [.type("4"), .type("5"), .type("6")],
@@ -185,13 +185,20 @@ private struct Key: Identifiable, Hashable {
             [.separator(separator), .type("0"), .delete]
         ]
         var next = 0
-        return jobs.map { row in
-            row.map { job in
+        return jobs.enumerated().map { index, row in
+            let keys = row.map { job in
                 defer { next += 1 }
                 return Key(id: next, job: job)
             }
+            return KeyRow(id: index, keys: keys)
         }
     }
+}
+
+/// A row of the pad, carrying a cheap identity of its own.
+private struct KeyRow: Identifiable, Hashable {
+    let id: Int
+    let keys: [Key]
 }
 
 /// The digit pad: one key per digit, the separator and the delete key.
@@ -206,8 +213,8 @@ private struct Keypad: View {
         // children, so a row moved into a view of its own would stop
         // lining up.
         VStack(spacing: 8) {
-            ForEach(Key.rows(separator: separator), id: \.first?.id) { row in
-                KeypadRow(keys: row, typed: $typed)
+            ForEach(Key.rows(separator: separator)) { row in
+                KeypadRow(keys: row.keys, typed: $typed)
             }
         }
         // Four rows of roughly ninety points: large enough to hit without

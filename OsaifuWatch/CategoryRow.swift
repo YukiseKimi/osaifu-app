@@ -15,7 +15,7 @@ struct CategoryRow: View {
             // Which one is chosen is read inside each button rather than
             // here: read in the loop, a new pick would build the whole row
             // again instead of the two buttons that changed.
-            ForEach(categories) { category in
+            ForEach(categories, id: \.id) { category in
                 CategoryButton(category: category, chosen: $chosen)
             }
         }

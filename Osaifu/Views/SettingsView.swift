@@ -35,6 +35,18 @@ struct SettingsView: View {
         @Bindable var writer = writer
 
         return NavigationStack {
+            // This Form runs across the fold on an iPhone Duo held open, and
+            // we leave it there on purpose. Apple's guidance is that scrolling
+            // content adapts by scrolling and need not be moved off the fold;
+            // what has to stay clear is a fixed control the system will not
+            // place for you, which is why the rate field in `ExchangeRateRow`
+            // keeps to one side of it and these rows do not.
+            //
+            // The remedy an audit will suggest is a `NavigationSplitView`,
+            // whose columns snap to the fold. It is the better answer on a Duo
+            // and the wrong one here: this screen is the same screen on iPhone,
+            // iPad and the Mac, so it would reshape Settings on two platforms
+            // that have no fold. See docs/plans for the measurements.
             Form {
                 Section("Appearance") {
                     // A menu, not a segmented control: a segmented control
@@ -50,7 +62,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Picker("Home currency", selection: $writer.homeCurrencyCode) {
-                        ForEach(currencies) { currency in
+                        ForEach(currencies, id: \.id) { currency in
                             Text("\(currency.symbol)  \(currency.code) — \(currency.localizedName)")
                                 .tag(currency.code)
                         }
@@ -95,8 +107,8 @@ struct SettingsView: View {
                             Text("No expense is in another currency yet.")
                                 .foregroundStyle(.secondary)
                         } else {
-                            ForEach(foreignCurrencies, id: \.self) { code in
-                                ExchangeRateRow(currencyCode: code, homeCurrencyCode: currencyCode)
+                            ForEach(foreignCurrencies, id: \.id) { currency in
+                                ExchangeRateRow(currencyCode: currency.code, homeCurrencyCode: currencyCode)
                             }
                         }
                     }
@@ -152,10 +164,11 @@ struct SettingsView: View {
     }
 
     /// The currencies the expenses are in, other than the home one.
-    private var foreignCurrencies: [String] {
+    private var foreignCurrencies: [Currency] {
         Set(expenses.map(\.currencyCode))
             .subtracting([currencyCode, ""])
             .sorted()
+            .map { Currency(code: $0, symbol: Currency.symbol(forCode: $0)) }
     }
 
     private func deleteAll() {

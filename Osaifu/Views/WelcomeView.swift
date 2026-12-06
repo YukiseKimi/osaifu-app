@@ -38,7 +38,7 @@ struct WelcomeView: View {
             Form {
                 Section {
                     Picker("Home currency", selection: $currencyCode) {
-                        ForEach(currencies) { currency in
+                        ForEach(currencies, id: \.id) { currency in
                             Text("\(currency.symbol)  \(currency.code)").tag(currency.code)
                         }
                     }

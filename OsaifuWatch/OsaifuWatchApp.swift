@@ -95,7 +95,7 @@ struct WatchRootView: View {
                     category: category,
                     progress: progress,
                     spent: spentThisMonth,
-                    onDone: { self.saved = nil }
+                    saved: $saved
                 )
                 .sensoryFeedback(.success, trigger: saved)
             } else {
