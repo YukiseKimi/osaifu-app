@@ -37,8 +37,10 @@ struct AmountView: View {
                 .accessibilityValue(money.formatted())
 
             HStack(spacing: 8) {
-                stepButton("minus", to: AmountStep.down(from: minorUnits))
-                stepButton("plus", to: AmountStep.up(from: minorUnits))
+                StepButton(symbol: "minus", to: AmountStep.down(from: minorUnits),
+                           minorUnits: $minorUnits, crown: $crown)
+                StepButton(symbol: "plus", to: AmountStep.up(from: minorUnits),
+                           minorUnits: $minorUnits, crown: $crown)
             }
         }
         .onAppear { crown = Double(minorUnits) }
@@ -47,11 +49,20 @@ struct AmountView: View {
         }
     }
 
-    private func stepButton(_ symbol: String, to value: Int) -> some View {
+}
+
+/// One step of the amount, for the fingers rather than the crown.
+private struct StepButton: View {
+    let symbol: String
+    let to: Int
+    @Binding var minorUnits: Int
+    @Binding var crown: Double
+
+    var body: some View {
         Button {
-            minorUnits = value
+            minorUnits = to
             // The crown holds its own position, so move it with the amount.
-            crown = Double(value)
+            crown = Double(to)
         } label: {
             Image(systemName: symbol)
                 .font(.footnote)

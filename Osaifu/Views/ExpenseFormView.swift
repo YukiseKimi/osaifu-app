@@ -53,7 +53,7 @@ struct ExpenseFormView: View {
                 Section("Category") {
                     Picker("Category", selection: $category) {
                         ForEach(ExpenseCategory.allCases) { category in
-                            Label(category.title, systemImage: category.systemImage)
+                            Label(category.title.localizedInApp, systemImage: category.systemImage)
                                 .tag(category)
                         }
                     }
@@ -73,7 +73,8 @@ struct ExpenseFormView: View {
                         .disabled(!isValid)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    // The role draws the label and the symbol.
+                    Button(role: .cancel) { dismiss() }
                 }
             }
             .onAppear(perform: loadIfNeeded)

@@ -9,17 +9,16 @@ import OsaifuUI
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SyncMonitor.self) private var sync
-    @Environment(\.settings) private var settings
+    @Environment(SettingsWriter.self) private var writer
     @AppStorage("appearance") private var appearanceRaw = AppearanceMode.system.rawValue
     @Query private var expenses: [Expense]
-    @Query private var rates: [ExchangeRate]
 
     @State private var showingDeleteConfirmation = false
 
     /// The currency choices, always including the current selection so the
     /// picker can highlight it even if it isn't in the curated list.
     /// The currency every row on this screen is about.
-    private var currencyCode: String { settings.homeCurrencyCode }
+    private var currencyCode: String { writer.homeCurrencyCode }
 
     private var currencies: [Currency] {
         if Currency.common.contains(where: { $0.code == currencyCode }) {
@@ -29,19 +28,41 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        // The writer comes from the environment, so it is wrapped here to
+        // project bindings from: `$writer.carriesRemainderOver` is a path
+        // into its storage, where a hand-built binding would be a new pair
+        // of closures on every evaluation of this screen.
+        @Bindable var writer = writer
+
+        return NavigationStack {
+            // This Form runs across the fold on an iPhone Duo held open, and
+            // we leave it there on purpose. Apple's guidance is that scrolling
+            // content adapts by scrolling and need not be moved off the fold;
+            // what has to stay clear is a fixed control the system will not
+            // place for you, which is why the rate field in `ExchangeRateRow`
+            // keeps to one side of it and these rows do not.
+            //
+            // The remedy an audit will suggest is a `NavigationSplitView`,
+            // whose columns snap to the fold. It is the better answer on a Duo
+            // and the wrong one here: this screen is the same screen on iPhone,
+            // iPad and the Mac, so it would reshape Settings on two platforms
+            // that have no fold. See docs/plans for the measurements.
             Form {
                 Section("Appearance") {
+                    // A menu, not a segmented control: a segmented control
+                    // takes the width of the screen, so on a folding phone
+                    // held open its middle segments sit on the fold, and
+                    // the system does not move them off it. A Form puts a
+                    // menu picker at the trailing edge, clear of it.
                     Picker("Theme", selection: $appearanceRaw) {
                         ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.title).tag(mode.rawValue)
+                            Text(mode.title.localizedInApp).tag(mode.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
                 }
                 Section {
-                    Picker("Home currency", selection: homeCurrency) {
-                        ForEach(currencies) { currency in
+                    Picker("Home currency", selection: $writer.homeCurrencyCode) {
+                        ForEach(currencies, id: \.id) { currency in
                             Text("\(currency.symbol)  \(currency.code) — \(currency.localizedName)")
                                 .tag(currency.code)
                         }
@@ -73,19 +94,23 @@ struct SettingsView: View {
                     Text("Osaifu keeps your expenses in your private iCloud database. iCloud decides when it sends them, so a change can take a moment to reach another device.")
                 }
                 Section {
-                    Toggle("Carry what is left over", isOn: carriesRemainderOver)
+                    Toggle("Carry what is left over", isOn: $writer.carriesRemainderOver)
                 } header: {
                     Text("Budget")
                 } footer: {
                     Text("Off, each month starts at the full limit. On, what was left of last month is added to this month.")
                 }
                 Section {
-                    Toggle("Count other currencies", isOn: countsForeignSpend)
-                    if countsForeignSpend.wrappedValue {
+                    Toggle("Count other currencies", isOn: $writer.countsForeignSpend)
+                    if writer.countsForeignSpend {
                         if foreignCurrencies.isEmpty {
                             Text("No expense is in another currency yet.")
                                 .foregroundStyle(.secondary)
                         } else {
+                            // Keyed on the code itself, which is the
+                            // identity: a currency code is unique in this
+                            // list and stable across every redraw, so there
+                            // is nothing an id of its own would add.
                             ForEach(foreignCurrencies, id: \.self) { code in
                                 ExchangeRateRow(currencyCode: code, homeCurrencyCode: currencyCode)
                             }
@@ -143,56 +168,14 @@ struct SettingsView: View {
     }
 
     /// The currencies the expenses are in, other than the home one.
+    ///
+    /// Codes, not `Currency` values. The row below takes a code, and building
+    /// a `Currency` here would look up a symbol nothing reads — a scan of the
+    /// common currencies, per code, on every evaluation of this screen.
     private var foreignCurrencies: [String] {
         Set(expenses.map(\.currencyCode))
             .subtracting([currencyCode, ""])
             .sorted()
-    }
-
-    /// Changes the one synced settings row, writes it to the store, and asks
-    /// the widgets to read it again.
-    ///
-    /// The save is not optional. The widget, the complication and the intent
-    /// are other processes: they read the store on disk, so a change that is
-    /// still only in this context reaches none of them, and a force quit
-    /// before SwiftData's own save loses it. This is the one place the three
-    /// rows below write, so none of them can forget.
-    private func write(_ change: (Preferences) -> Void, fallbackCurrencyCode: String) {
-        guard let row = try? Preferences.current(
-            in: modelContext,
-            fallbackCurrencyCode: fallbackCurrencyCode
-        ) else { return }
-        change(row)
-        try? modelContext.save()
-        WidgetRefresh.afterChange()
-    }
-
-    private var carriesRemainderOver: Binding<Bool> {
-        Binding(
-            get: { settings.carriesRemainderOver },
-            set: { on in
-                write({ $0.setCarriesRemainderOver(on) }, fallbackCurrencyCode: currencyCode)
-            }
-        )
-    }
-
-    private var countsForeignSpend: Binding<Bool> {
-        Binding(
-            get: { settings.countsForeignSpend },
-            set: { on in
-                write({ $0.setCountsForeignSpend(on) }, fallbackCurrencyCode: currencyCode)
-            }
-        )
-    }
-
-    /// Writes the pick to the synced settings row.
-    private var homeCurrency: Binding<String> {
-        Binding(
-            get: { currencyCode },
-            set: { code in
-                write({ $0.setHomeCurrencyCode(code) }, fallbackCurrencyCode: code)
-            }
-        )
     }
 
     private func deleteAll() {

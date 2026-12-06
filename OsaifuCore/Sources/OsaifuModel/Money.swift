@@ -92,7 +92,7 @@ public struct Money: Hashable, Sendable {
 
         // Whatever separator is left must be the decimal one, and there can be
         // only one of it.
-        guard cleaned.filter({ $0 == "." || $0 == "," }).count <= 1 else { return nil }
+        guard cleaned.count(where: { $0 == "." || $0 == "," }) <= 1 else { return nil }
         cleaned = cleaned.replacingOccurrences(of: ",", with: ".")
 
         guard cleaned.wholeMatch(of: /-?\d+(\.\d+)?/) != nil

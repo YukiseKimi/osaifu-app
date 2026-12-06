@@ -10,7 +10,8 @@ struct SavedView: View {
     let progress: BudgetProgress?
     /// What the month has spent, for a user with no limit set.
     let spent: Money
-    let onDone: () -> Void
+    /// Cleared by Done, which is what ends the screen.
+    @Binding var saved: Money?
 
     var body: some View {
         VStack(spacing: 5) {
@@ -24,7 +25,7 @@ struct SavedView: View {
                 .lineLimit(1)
 
             if let category {
-                Text(category.title)
+                Text(category.title.localizedInApp)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -44,7 +45,7 @@ struct SavedView: View {
                     .lineLimit(1)
             }
 
-            Button("Done", action: onDone)
+            Button("Done") { saved = nil }
                 .buttonStyle(.bordered)
         }
         .padding(.horizontal, 4)
@@ -63,6 +64,6 @@ struct SavedView: View {
             leftOutCount: 0
         ),
         spent: Money(minorUnits: 101_400, currencyCode: "JPY"),
-        onDone: {}
+        saved: .constant(Money(minorUnits: 1_280, currencyCode: "JPY"))
     )
 }

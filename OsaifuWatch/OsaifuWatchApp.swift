@@ -36,7 +36,6 @@ struct OsaifuWatchApp: App {
 
 /// What the watch shows: the pad that takes an expense.
 struct WatchRootView: View {
-    @Environment(\.modelContext) private var modelContext
     @Query private var preferences: [Preferences]
     @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
     @Query private var budgets: [Budget]
@@ -96,20 +95,44 @@ struct WatchRootView: View {
                     category: category,
                     progress: progress,
                     spent: spentThisMonth,
-                    onDone: { self.saved = nil }
+                    saved: $saved
                 )
                 .sensoryFeedback(.success, trigger: saved)
             } else {
-                pad
+                WatchPad(
+                    currencyCode: settings.homeCurrencyCode,
+                    categories: categories,
+                    sync: sync,
+                    minorUnits: $minorUnits,
+                    picked: $picked,
+                    saved: $saved
+                )
             }
         }
         .refreshesWidgetsOnRemoteChange()
     }
+}
 
-    private var pad: some View {
+/// The pad that takes an expense: the amount, the category, and Save.
+private struct WatchPad: View {
+    let currencyCode: String
+    let categories: [ExpenseCategory]
+    /// Held by the root view, so it survives a save and the screen that
+    /// follows it rather than starting again each time the pad comes back.
+    let sync: SyncMonitor
+    @Binding var minorUnits: Int
+    @Binding var picked: ExpenseCategory?
+    @Binding var saved: Money?
+
+    @Environment(\.modelContext) private var modelContext
+
+    /// The first of the four stands until the user picks another.
+    private var category: ExpenseCategory? { picked ?? categories.first }
+
+    var body: some View {
         VStack(spacing: 5) {
             Spacer(minLength: 0)
-            AmountView(currencyCode: settings.homeCurrencyCode, minorUnits: $minorUnits)
+            AmountView(currencyCode: currencyCode, minorUnits: $minorUnits)
 
             HStack(spacing: 4) {
                 // The same three states as the phone: connecting, connected,
@@ -117,7 +140,7 @@ struct WatchRootView: View {
                 // anywhere, which is what the watch cannot promise.
                 SyncBadge(account: sync.account, isConnecting: sync.isConnecting)
                 if let category {
-                    Text(category.title)
+                    Text(category.title.localizedInApp)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -142,7 +165,7 @@ struct WatchRootView: View {
     /// the row to the phone when the system decides, and the badge above says
     /// whether it can.
     private func save() {
-        let money = Money(minorUnits: minorUnits, currencyCode: settings.homeCurrencyCode)
+        let money = Money(minorUnits: minorUnits, currencyCode: currencyCode)
         guard money.minorUnits > 0, let category else { return }
         modelContext.insert(Expense(money: money, category: category))
         try? modelContext.save()

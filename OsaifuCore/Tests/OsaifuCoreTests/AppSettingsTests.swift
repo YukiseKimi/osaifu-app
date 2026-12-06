@@ -2,16 +2,6 @@ import Testing
 import Foundation
 @testable import OsaifuModel
 
-private let utc: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    return calendar
-}()
-
-private func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
-    utc.date(from: DateComponents(year: year, month: month, day: day))!
-}
-
 private func row(_ code: String, carries: Bool = false, foreign: Bool = false, updated: Date) -> Preferences {
     let made = Preferences(homeCurrencyCode: code)
     made.carriesRemainderOver = carries
@@ -22,7 +12,7 @@ private func row(_ code: String, carries: Bool = false, foreign: Bool = false, u
 
 /// The one place the settings are worked out. It used to be eleven.
 @Suite("The settings, as one value")
-struct SettingsTests {
+struct AppSettingsTests {
 
     @Test("The row that changed last wins")
     func newestRowWins() {
@@ -84,6 +74,73 @@ struct SettingsTests {
         )
         #expect(settings.homeCurrencyCode == "EUR")
         #expect(settings.rates == ["USD": Decimal(string: "1.1")!])
+    }
+
+    // The stamp stands in for the settings wherever a view has to notice a
+    // change. If an input `from` reads could move while the stamp sat still,
+    // the app would hold stale settings and nothing would say so, which is
+    // why each of those inputs gets a test here.
+    //
+    // The three switches on a row are only ever reached through setters that
+    // move `updatedAt` — "Every setter moves the timestamp", in the
+    // Preferences suite — so what is left to prove is that a moved
+    // `updatedAt`, and a row arriving or leaving, each move the stamp.
+
+    @Test("A row that changed moves the stamp")
+    func changedPreferenceMovesTheStamp() {
+        let before = AppSettings.stamp(preferences: [row("JPY", updated: day(2026, 1, 1))])
+        let after = AppSettings.stamp(preferences: [row("JPY", updated: day(2026, 6, 1))])
+        #expect(before != after)
+    }
+
+    @Test("A row arriving or leaving moves the stamp")
+    func preferenceCountMovesTheStamp() {
+        let one = row("JPY", updated: day(2026, 1, 1))
+        let two = row("USD", updated: day(2026, 1, 1))
+        #expect(AppSettings.stamp(preferences: [one]) != AppSettings.stamp(preferences: [one, two]))
+        #expect(AppSettings.stamp(preferences: [one]) != AppSettings.stamp(preferences: []))
+    }
+
+    @Test("A rate that changed moves the stamp")
+    func changedRateMovesTheStamp() {
+        let preferences = [row("JPY", updated: day(2026, 1, 1))]
+        let rate = ExchangeRate(currencyCode: "USD", homeCurrencyCode: "JPY", rate: 150)
+        rate.updatedAt = day(2026, 1, 1)
+        let before = AppSettings.stamp(preferences: preferences, rates: [rate])
+
+        rate.rate = 160
+        rate.updatedAt = day(2026, 6, 1)
+        let after = AppSettings.stamp(preferences: preferences, rates: [rate])
+
+        #expect(before != after)
+    }
+
+    @Test("A rate arriving or leaving moves the stamp")
+    func rateCountMovesTheStamp() {
+        let preferences = [row("JPY", updated: day(2026, 1, 1))]
+        let dollars = ExchangeRate(currencyCode: "USD", homeCurrencyCode: "JPY", rate: 150)
+        let euros = ExchangeRate(currencyCode: "EUR", homeCurrencyCode: "JPY", rate: 160)
+        euros.updatedAt = dollars.updatedAt
+
+        #expect(
+            AppSettings.stamp(preferences: preferences, rates: [dollars])
+                != AppSettings.stamp(preferences: preferences, rates: [dollars, euros])
+        )
+    }
+
+    /// The point of the stamp is to sit still when nothing moved. A stamp
+    /// that differed every time would rebuild the settings on every
+    /// evaluation, which is what it was written to stop.
+    @Test("Unchanged rows give the same stamp")
+    func unchangedRowsGiveTheSameStamp() {
+        let preferences = [row("JPY", updated: day(2026, 1, 1))]
+        let rate = ExchangeRate(currencyCode: "USD", homeCurrencyCode: "JPY", rate: 150)
+        rate.updatedAt = day(2026, 1, 1)
+
+        #expect(
+            AppSettings.stamp(preferences: preferences, rates: [rate])
+                == AppSettings.stamp(preferences: preferences, rates: [rate])
+        )
     }
 
     @Test("What one expense is worth here follows the switch and the rate")

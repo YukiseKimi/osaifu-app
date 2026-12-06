@@ -24,14 +24,6 @@ struct HistoryView: View {
         )
     }
 
-    /// Categories that actually appear in the data, in a stable order, so the
-    /// chart's colors and legend stay consistent.
-    private var usedCategories: [ExpenseCategory] {
-        ExpenseCategory.allCases.filter { category in
-            chartRows.contains { $0.category == category }
-        }
-    }
-
     var body: some View {
         NavigationStack {
             Group {
@@ -44,27 +36,14 @@ struct HistoryView: View {
                 } else {
                     List {
                         Section("Monthly Spending") {
-                            chart
+                            HistoryChart(rows: chartRows)
+                                .frame(height: 260)
+                                .padding(.vertical, 8)
                                 .listRowBackground(Color.clear)
                         }
                         ForEach(summaries.reversed()) { summary in
                             Section(summary.monthStart.formatted(.dateTime.month(.wide).year())) {
-                                ForEach(summary.categoryTotals) { item in
-                                    HStack(spacing: 12) {
-                                        CategoryIcon(category: item.category, size: 30)
-                                        Text(item.category.title)
-                                        Spacer()
-                                        Text(item.total.formatted())
-                                            .monospacedDigit()
-                                    }
-                                }
-                                HStack {
-                                    Text("Total").bold()
-                                    Spacer()
-                                    Text(summary.total.formatted())
-                                        .bold()
-                                        .monospacedDigit()
-                                }
+                                MonthSummaryRows(summary: summary)
                             }
                         }
                     }
@@ -75,17 +54,35 @@ struct HistoryView: View {
         }
     }
 
-    private var chart: some View {
-        Chart(chartRows) { row in
+}
+
+/// The stacked bars. A view of its own, so the month sections listed under
+/// it are not what decides when the chart's marks and scales are worked out
+/// again.
+private struct HistoryChart: View {
+    let rows: [MonthlyCategoryTotal]
+
+    /// Categories that actually appear in the data, in a stable order, so the
+    /// chart's colors and legend stay consistent. Worked out here, where it
+    /// runs when the plotted rows change rather than on every evaluation of
+    /// the screen around it.
+    private var usedCategories: [ExpenseCategory] {
+        ExpenseCategory.allCases.filter { category in
+            rows.contains { $0.category == category }
+        }
+    }
+
+    var body: some View {
+        Chart(rows) { row in
             BarMark(
                 x: .value("Month", row.monthStart, unit: .month),
                 y: .value("Amount", row.total.plotValue)
             )
-            .foregroundStyle(by: .value("Category", row.category.title))
+            .foregroundStyle(by: .value("Category", row.category.title.localizedInApp))
             .cornerRadius(4)
         }
         .chartForegroundStyleScale(
-            domain: usedCategories.map(\.title),
+            domain: usedCategories.map(\.title.localizedInApp),
             range: usedCategories.map(\.color)
         )
         .chartXAxis {
@@ -94,7 +91,30 @@ struct HistoryView: View {
                 AxisValueLabel(format: .dateTime.month(.abbreviated))
             }
         }
-        .frame(height: 260)
-        .padding(.vertical, 8)
+    }
+}
+
+/// One month's categories and its total. A view of its own, so the loop over
+/// those categories is this body rather than part of the list's.
+private struct MonthSummaryRows: View {
+    let summary: MonthlySummary
+
+    var body: some View {
+        ForEach(summary.categoryTotals) { item in
+            HStack(spacing: 12) {
+                CategoryIcon(category: item.category, size: 30)
+                Text(item.category.title.localizedInApp)
+                Spacer()
+                Text(item.total.formatted())
+                    .monospacedDigit()
+            }
+        }
+        HStack {
+            Text("Total").bold()
+            Spacer()
+            Text(summary.total.formatted())
+                .bold()
+                .monospacedDigit()
+        }
     }
 }

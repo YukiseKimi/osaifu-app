@@ -12,21 +12,36 @@ struct CategoryRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(categories) { category in
-                Button {
-                    chosen = category
-                } label: {
-                    Image(systemName: category.systemImage)
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, minHeight: 18)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-                .tint(chosen == category ? category.color : .secondary)
-                .accessibilityLabel(category.title)
-                .accessibilityAddTraits(chosen == category ? [.isSelected] : [])
+            // Which one is chosen is read inside each button rather than
+            // here: read in the loop, a new pick would build the whole row
+            // again instead of the two buttons that changed.
+            ForEach(categories, id: \.id) { category in
+                CategoryButton(category: category, chosen: $chosen)
             }
         }
+    }
+}
+
+/// One category, as a symbol. It reads the pick itself.
+private struct CategoryButton: View {
+    let category: ExpenseCategory
+    @Binding var chosen: ExpenseCategory?
+
+    private var isChosen: Bool { chosen == category }
+
+    var body: some View {
+        Button {
+            chosen = category
+        } label: {
+            Image(systemName: category.systemImage)
+                .font(.footnote)
+                .frame(maxWidth: .infinity, minHeight: 18)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.mini)
+        .tint(isChosen ? category.color : .secondary)
+        .accessibilityLabel(category.title.localizedInApp)
+        .accessibilityAddTraits(isChosen ? [.isSelected] : [])
     }
 }
 
